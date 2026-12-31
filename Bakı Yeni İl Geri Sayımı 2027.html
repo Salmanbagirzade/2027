@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bakı Yeni İl Geri Sayımı 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow-x: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #020617;
+      color: #f8fafc;
+    }
+
+    #sceneCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: radial-gradient(circle at center, rgba(2,6,23,0.12) 0%, rgba(2,6,23,0.58) 78%, rgba(2,6,23,0.82) 100%);
+    }
+
+    #screenFlashOverlay {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      transition: opacity 0.06s linear;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .glass-btn {
+      background: rgba(30, 41, 59, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: all 0.2s ease;
+    }
+    .glass-btn:hover {
+      background: rgba(51, 65, 85, 0.82);
+      border-color: rgba(251, 191, 36, 0.5);
+      transform: translateY(-1px);
+    }
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.85), rgba(234, 88, 12, 0.85));
+      border-color: rgba(253, 224, 71, 0.8);
+      color: #ffffff;
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
+    }
+
+    .urgent-mode {
+      border-color: rgba(251, 113, 133, 0.7) !important;
+      box-shadow: 0 0 45px rgba(244, 63, 94, 0.38) !important;
+    }
+
+    .year-stage {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      position: relative;
+    }
+    .year-old {
+      transition: all 1s cubic-bezier(0.22, 1, 0.36, 1);
+      color: #94a3b8;
+    }
+    .year-arrow {
+      color: #fbbf24;
+      transition: all 0.8s ease;
+    }
+    .year-new {
+      background: linear-gradient(135deg, #fde047, #f59e0b, #fb7185);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      transition: all 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .year-stage.celebrate .year-old {
+      opacity: 0.25;
+      transform: translateY(14px) scale(0.72);
+      filter: blur(2px);
+    }
+    .year-stage.celebrate .year-arrow {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+    .year-stage.celebrate .year-new {
+      transform: scale(1.22);
+      filter: drop-shadow(0 0 24px rgba(251, 191, 36, 0.65));
+    }
+
+    #toast {
+      transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="relative min-h-screen flex flex-col justify-between select-none">
+
+  <!-- Background Canvas: Baku night sky, stars, snow, fireworks, Flame Towers, Maiden Tower & Caspian reflection -->
+  <canvas id="sceneCanvas"></canvas>
+
+  <!-- Screen flash overlay fallback -->
+  <div id="screenFlashOverlay"></div>
+
+  <!-- Dark radial vignette for readability -->
+  <div class="vignette"></div>
+
+  <!-- Top Bar -->
+  <header class="relative z-20 w-full px-4 sm:px-6 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 glass-btn rounded-full px-3.5 py-2 text-xs sm:text-sm font-semibold">
+      <span id="liveDot" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+      <span id="modeBadge" class="text-slate-100">Canlı Bakı Vaxtı (UTC+4)</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="phoneSyncBtn" class="glass-btn rounded-full px-3.5 py-2 flex items-center gap-2 text-xs sm:text-sm font-semibold text-sky-200 cursor-pointer">
+        <span>📱</span>
+        <span>Telefon Flaşı / Qoşul</span>
+      </button>
+      <button id="soundToggleBtn" class="glass-btn rounded-full px-4 py-2 flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-200 cursor-pointer">
+        <span id="soundIcon">🔇</span>
+        <span id="soundText">Səsi Aç (Tövsiyə olunur)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 -translate-y-3 opacity-0 pointer-events-none z-40 glass-card rounded-2xl px-4 py-2.5 max-w-[92vw] text-center border border-amber-400/40">
+    <div id="toastTitle" class="text-xs sm:text-sm font-extrabold text-amber-300"></div>
+    <div id="toastMsg" class="text-[11px] sm:text-xs text-slate-200 mt-0.5"></div>
+  </div>
+
+  <!-- Phone Connect & Flash Sync Modal -->
+  <div id="phoneModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass-card rounded-3xl p-5 sm:p-6 max-w-md w-full border border-sky-400/30 shadow-2xl">
+      <div class="flex items-center justify-between mb-3.5">
+        <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+          <span>📱</span> Telefon Flaşı & Sinxron Qoşulma
+        </h2>
+        <button id="closePhoneModal" class="glass-btn rounded-full w-8 h-8 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer">✕</button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+        Eyni otaq kodu ilə bir neçə telefonu qoşa bilərsiniz. Son <b>30 saniyə</b> başlayanda qoşulan bütün telefonlarda kamera flaşı (dəstəkləməyənlərdə ekran flaşı) birlikdə yanıb-sönəcək.
+      </p>
+
+      <div class="bg-slate-900/60 border border-white/10 rounded-2xl p-3.5 mb-4">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-sky-300 mb-1.5">Otaq Kodu (Sinxronizasiya)</label>
+        <div class="flex items-center gap-2">
+          <input id="roomCodeInput" type="text" maxlength="10" value="BAKI2027"
+            class="flex-1 bg-slate-950/80 border border-white/15 rounded-xl px-3 py-2 text-sm font-bold tracking-widest text-amber-300 uppercase focus:outline-none focus:border-amber-400" />
+          <button id="joinRoomBtn" class="glass-btn active rounded-xl px-4 py-2 text-xs font-bold text-white cursor-pointer">
+            Qoşul
+          </button>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+          <span id="roomStatusText">Status: Hazırdır</span>
+          <span id="connectedDevicesCount" class="text-emerald-300 font-semibold">Qoşulan: 1 cihaz</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-white/10 rounded-2xl p-3.5 mb-4 flex items-center gap-3.5">
+        <img id="roomQrImg" alt="QR Kod"
+          class="w-20 h-20 rounded-xl bg-white p-1 shrink-0 object-contain"
+          src="https://placehold.co/160x160/ffffff/0f172a?text=QR" />
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-bold text-slate-100">Telefonla skan et və ya linki paylaş</p>
+          <p class="text-[11px] text-slate-400 mt-0.5 break-all line-clamp-2" id="shareLinkPreview"></p>
+          <button id="copyShareLinkBtn" class="glass-btn mt-2 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-amber-200 cursor-pointer">
+            📋 Linki Kopyala
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <button id="enableFlashBtn" class="flex-1 glass-btn rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-200 cursor-pointer flex items-center justify-center gap-2">
+          <span>🔦</span> <span id="enableFlashLabel">Flaşı Aktiv Et (İcazə Ver)</span>
+        </button>
+        <button id="modalTestFlashBtn" class="glass-btn rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-200 cursor-pointer">
+          ⚡ İndi Yoxla (5 san)
+        </button>
+      </div>
+      <p id="flashSupportNote" class="text-[11px] text-slate-400 text-center mt-2.5">
+        Android Chrome: real kamera flaşı • iPhone Safari: ekran flaşı (ehtiyat rejim).
+      </p>
+    </div>
+  </div>
+
+  <!-- Center Stage -->
+  <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-6 text-center">
+    <div id="yearStage" class="year-stage text-4xl sm:text-6xl md:text-7xl mb-3">
+      <span class="year-old">2026</span>
+      <span class="year-arrow text-3xl sm:text-5xl">→</span>
+      <span class="year-new">2027</span>
+    </div>
+
+    <p id="headlineText" class="text-sm sm:text-lg font-semibold text-amber-200/95 tracking-wide mb-5">
+      Yeni ilin gəlişinə qalan vaxt
+    </p>
+
+    <!-- Countdown Card -->
+    <div id="countdownCard" class="glass-card rounded-3xl p-4 sm:p-7 max-w-3xl w-full transition-all duration-300">
+      <div class="grid grid-cols-4 gap-2 sm:gap-4">
+        <div class="bg-slate-950/45 border border-white/10 rounded-2xl py-3 sm:py-5 px-1">
+          <div id="hoursEl" class="text-3xl sm:text-5xl md:text-6xl font-black tabular-nums text-white">00</div>
+          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-amber-300/90 mt-1">Saat</div>
+        </div>
+        <div class="bg-slate-950/45 border border-white/10 rounded-2xl py-3 sm:py-5 px-1">
+          <div id="minutesEl" class="text-3xl sm:text-5xl md:text-6xl font-black tabular-nums text-white">00</div>
+          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-amber-300/90 mt-1">Dəqiqə</div>
+        </div>
+        <div class="bg-slate-950/45 border border-white/10 rounded-2xl py-3 sm:py-5 px-1">
+          <div id="secondsEl" class="text-3xl sm:text-5xl md:text-6xl font-black tabular-nums text-amber-300">00</div>
+          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-amber-300/90 mt-1">Saniyə</div>
+        </div>
+        <div class="bg-slate-950/45 border border-white/10 rounded-2xl py-3 sm:py-5 px-1">
+          <div id="msEl" class="text-3xl sm:text-5xl md:text-6xl font-black tabular-nums text-rose-300">00</div>
+          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-rose-300/90 mt-1">Salisə</div>
+        </div>
+      </div>
+
+      <div id="celebrationBanner" class="hidden mt-5 rounded-2xl bg-gradient-to-r from-amber-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/40 px-4 py-3">
+        <div class="text-lg sm:text-2xl font-black text-amber-200">🎉 Yeni İlınız Mübarək! 2027! 🎆</div>
+        <div id="songCountdownNote" class="text-xs sm:text-sm text-slate-200 mt-1"></div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] sm:text-xs text-slate-300/90">
+        <span>📍 Bakı, Azərbaycan (UTC+4)</span>
+        <span id="audioStatusLabel" class="text-amber-200/80">Səs bağlıdır — açmaq üçün yuxarıdakı düyməni sıxın</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Preview Controls -->
+  <footer class="relative z-20 w-full px-3 sm:px-6 pb-4">
+    <div class="glass-card rounded-2xl p-2.5 max-w-4xl mx-auto">
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <button id="btnRealTime" class="glass-btn active shrink-0 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer">
+          🕒 Canlı Bakı Vaxtı
+        </button>
+        <button id="btnTestChime" class="glass-btn shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-sky-200 cursor-pointer">
+          🔔 İncə Bildiriş Səsi
+        </button>
+        <button id="btnSim1Min" class="glass-btn shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-amber-200 cursor-pointer">
+          ⏳ Son 1 dəq (Geri Sayım)
+        </button>
+        <button id="btnSim30Sec" class="glass-btn shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-orange-200 cursor-pointer">
+          🎆 Son 30 san (Fişəng + Flaş)
+        </button>
+        <button id="btnSim5Sec" class="glass-btn shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-200 cursor-pointer">
+          🚀 Son 5 saniyə (2026→2027 & Mahnı)
+        </button>
+        <button id="btnTestFlash30" class="glass-btn shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-yellow-200 cursor-pointer">
+          🔦 Flaşı Test Et (30 san)
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // 1. STATE & TARGET TIME (Bakı UTC+4: 2027-01-01 00:00:00+04:00)
+    const REAL_TARGET_MS = new Date("2027-01-01T00:00:00+04:00").getTime();
+    let isSimulation = false;
+    let simTargetMs = 0;
+
+    let soundEnabled = false;
+    let audioCtx = null;
+
+    let lastHourAlerted = null;
+    let alerted10m = false;
+    let alerted5m = false;
+    let lastTickSecond = null;
+    let fireworksAudioActive = false;
+    let fireworkAudioInterval = null;
+    let songStarted = false;
+    let songStopped = false;
+    let songStartTimeMs = 0;
+    let melodyInterval = null;
+    let songStopTimeout = null;
+    let celebrated2027 = false;
+    const SONG_DURATION_MS = 20000;
+
+    // Flash / Torch & Room Sync State
+    let flashArmed = false;
+    let flashStrobeActive = false;
+    let flashStrobeTimer = null;
+    let flashStopTimeout = null;
+    let torchTrack = null;
+    let hasCameraTorch = false;
+    let currentRoomCode = "BAKI2027";
+    let unsubRoom = null;
+    let unsubDevices = null;
+    let db = null;
+    let auth = null;
+    let currentUserId = null;
+    const appId = typeof __app_id !== "undefined" ? __app_id : "baku-new-year-2027";
+
+    // DOM Elements
+    const hoursEl = document.getElementById("hoursEl");
+    const minutesEl = document.getElementById("minutesEl");
+    const secondsEl = document.getElementById("secondsEl");
+    const msEl = document.getElementById("msEl");
+    const modeBadge = document.getElementById("modeBadge");
+    const liveDot = document.getElementById("liveDot");
+    const headlineText = document.getElementById("headlineText");
+    const yearStage = document.getElementById("yearStage");
+    const countdownCard = document.getElementById("countdownCard");
+    const celebrationBanner = document.getElementById("celebrationBanner");
+    const songCountdownNote = document.getElementById("songCountdownNote");
+
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    const soundIcon = document.getElementById("soundIcon");
+    const soundText = document.getElementById("soundText");
+    const audioStatusLabel = document.getElementById("audioStatusLabel");
+    const screenFlashOverlay = document.getElementById("screenFlashOverlay");
+
+    const phoneSyncBtn = document.getElementById("phoneSyncBtn");
+    const phoneModal = document.getElementById("phoneModal");
+    const closePhoneModal = document.getElementById("closePhoneModal");
+    const roomCodeInput = document.getElementById("roomCodeInput");
+    const joinRoomBtn = document.getElementById("joinRoomBtn");
+    const roomStatusText = document.getElementById("roomStatusText");
+    const connectedDevicesCount = document.getElementById("connectedDevicesCount");
+    const roomQrImg = document.getElementById("roomQrImg");
+    const shareLinkPreview = document.getElementById("shareLinkPreview");
+    const copyShareLinkBtn = document.getElementById("copyShareLinkBtn");
+    const enableFlashBtn = document.getElementById("enableFlashBtn");
+    const enableFlashLabel = document.getElementById("enableFlashLabel");
+    const modalTestFlashBtn = document.getElementById("modalTestFlashBtn");
+    const flashSupportNote = document.getElementById("flashSupportNote");
+
+    const toastEl = document.getElementById("toast");
+    const toastTitle = document.getElementById("toastTitle");
+    const toastMsg = document.getElementById("toastMsg");
+    let toastTimer = null;
+
+    function showToast(title, msg) {
+      toastTitle.textContent = title;
+      toastMsg.textContent = msg;
+      toastEl.style.opacity = "1";
+      toastEl.style.transform = "translate(-50%, 0)";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.style.opacity = "0";
+        toastEl.style.transform = "translate(-50%, -12px)";
+      }, 3600);
+    }
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function setSoundEnabled(enable) {
+      soundEnabled = enable;
+      if (enable) {
+        ensureAudioCtx();
+        soundIcon.textContent = "🔊";
+        soundText.textContent = "Səs Açıqdır";
+        audioStatusLabel.textContent = "Səs aktivdir: bildiriş, geri sayım, fişəng və mahnı hazırdır";
+      } else {
+        soundIcon.textContent = "🔇";
+        soundText.textContent = "Səsi Aç (Tövsiyə olunur)";
+        audioStatusLabel.textContent = "Səs bağlıdır — açmaq üçün yuxarıdakı düyməni sıxın";
+      }
+    }
+
+    soundToggleBtn.addEventListener("click", () => {
+      setSoundEnabled(!soundEnabled);
+      if (soundEnabled) playGentleChime();
+    });
+
+    function resetEventFlags() {
+      lastHourAlerted = null;
+      alerted10m = false;
+      alerted5m = false;
+      lastTickSecond = null;
+      fireworksAudioActive = false;
+      songStarted = false;
+      songStopped = false;
+      songStartTimeMs = 0;
+      celebrated2027 = false;
+      yearStage.classList.remove("celebrate");
+      countdownCard.classList.remove("urgent-mode");
+      celebrationBanner.classList.add("hidden");
+      headlineText.textContent = "Yeni ilin gəlişinə qalan vaxt";
+      songCountdownNote.textContent = "";
+      stopMelodyAndFireworkAudio();
+      stopFlashStrobe();
+    }
+
+    // 2. WEB AUDIO SYNTHESIZER
+    function playGentleChime() {
+      if (!soundEnabled) return;
+      ensureAudioCtx();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      [880, 1174.66].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.14);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.14 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.85);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.14);
+        osc.stop(now + i * 0.14 + 0.9);
+      });
+    }
+
+    function playCountdownTick(sec) {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = sec <= 10 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(sec <= 5 ? 920 : 660, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(sec <= 10 ? 0.13 : 0.07, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    }
+
+    function createNoiseBuffer(durationSec) {
+      const length = Math.floor(audioCtx.sampleRate * durationSec);
+      const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+
+    // Realistic multi-layer firework audio: Whoosh whistle -> Deep bass boom -> Crackling stars
+    function playFireworkBoom() {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const masterGain = audioCtx.createGain();
+      masterGain.gain.setValueAtTime(0.85, now);
+      masterGain.connect(audioCtx.destination);
+
+      // Rising launch whoosh
+      const launchNoise = audioCtx.createBufferSource();
+      launchNoise.buffer = createNoiseBuffer(0.48);
+      const launchFilter = audioCtx.createBiquadFilter();
+      launchFilter.type = "bandpass";
+      launchFilter.frequency.setValueAtTime(600, now);
+      launchFilter.frequency.exponentialRampToValueAtTime(2200 + Math.random() * 800, now + 0.38);
+      launchFilter.Q.setValueAtTime(3.2, now);
+      const launchGain = audioCtx.createGain();
+      launchGain.gain.setValueAtTime(0.0001, now);
+      launchGain.gain.linearRampToValueAtTime(0.08, now + 0.14);
+      launchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      launchNoise.connect(launchFilter);
+      launchFilter.connect(launchGain);
+      launchGain.connect(masterGain);
+      launchNoise.start(now);
+
+      // Deep chesty explosion thump
+      const boomStart = now + 0.36 + Math.random() * 0.06;
+      const subOsc = audioCtx.createOscillator();
+      const subGain = audioCtx.createGain();
+      subOsc.type = "sine";
+      subOsc.frequency.setValueAtTime(118 + Math.random() * 24, boomStart);
+      subOsc.frequency.exponentialRampToValueAtTime(28, boomStart + 0.48);
+      subGain.gain.setValueAtTime(0.001, boomStart);
+      subGain.gain.exponentialRampToValueAtTime(0.32, boomStart + 0.015);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, boomStart + 0.62);
+      subOsc.connect(subGain);
+      subGain.connect(masterGain);
+      subOsc.start(boomStart);
+      subOsc.stop(boomStart + 0.65);
+
+      // Mid-low burst roar
+      const burstNoise = audioCtx.createBufferSource();
+      burstNoise.buffer = createNoiseBuffer(0.95);
+      const burstFilter = audioCtx.createBiquadFilter();
+      burstFilter.type = "lowpass";
+      burstFilter.frequency.setValueAtTime(950 + Math.random() * 450, boomStart);
+      burstFilter.frequency.exponentialRampToValueAtTime(140, boomStart + 0.85);
+      const burstGain = audioCtx.createGain();
+      burstGain.gain.setValueAtTime(0.001, boomStart);
+      burstGain.gain.exponentialRampToValueAtTime(0.28, boomStart + 0.018);
+      burstGain.gain.exponentialRampToValueAtTime(0.0001, boomStart + 0.92);
+      burstNoise.connect(burstFilter);
+      burstFilter.connect(burstGain);
+      burstGain.connect(masterGain);
+      burstNoise.start(boomStart);
+
+      // Sparkling crackle tail
+      const crackleCount = 9 + Math.floor(Math.random() * 7);
+      for (let i = 0; i < crackleCount; i++) {
+        const delay = boomStart + 0.14 + Math.random() * 0.72;
+        const pop = audioCtx.createBufferSource();
+        pop.buffer = createNoiseBuffer(0.045);
+        const popFilter = audioCtx.createBiquadFilter();
+        popFilter.type = "highpass";
+        popFilter.frequency.setValueAtTime(2400 + Math.random() * 2800, delay);
+        const popGain = audioCtx.createGain();
+        popGain.gain.setValueAtTime(0.001, delay);
+        popGain.gain.exponentialRampToValueAtTime(0.06 + Math.random() * 0.06, delay + 0.004);
+        popGain.gain.exponentialRampToValueAtTime(0.0001, delay + 0.042);
+        pop.connect(popFilter);
+        popFilter.connect(popGain);
+        popGain.connect(masterGain);
+        pop.start(delay);
+      }
+    }
+
+    function startFireworkAudio() {
+      if (fireworksAudioActive) return;
+      fireworksAudioActive = true;
+      if (soundEnabled) playFireworkBoom();
+      fireworkAudioInterval = setInterval(() => {
+        if (soundEnabled && !songStopped) playFireworkBoom();
+      }, 1150);
+    }
+
+    function playPianoBellNote(freq, startTime, duration, volume, master) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(volume * 0.45, startTime + duration * 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.03);
+
+      const bell = audioCtx.createOscillator();
+      const bellGain = audioCtx.createGain();
+      bell.type = "sine";
+      bell.frequency.setValueAtTime(freq * 2, startTime);
+      bellGain.gain.setValueAtTime(0.0001, startTime);
+      bellGain.gain.exponentialRampToValueAtTime(volume * 0.28, startTime + 0.01);
+      bellGain.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.min(duration, 0.55));
+      bell.connect(bellGain);
+      bellGain.connect(master);
+      bell.start(startTime);
+      bell.stop(startTime + Math.min(duration, 0.58));
+    }
+
+    function playSleighBell(startTime, master) {
+      const n = audioCtx.createBufferSource();
+      n.buffer = createNoiseBuffer(0.08);
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(6200, startTime);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.exponentialRampToValueAtTime(0.045, startTime + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.075);
+      n.connect(hp);
+      hp.connect(g);
+      g.connect(master);
+      n.start(startTime);
+    }
+
+    function startNewYearMelody() {
+      if (songStarted || songStopped) return;
+      songStarted = true;
+      songStartTimeMs = Date.now();
+
+      const masterMusic = audioCtx ? audioCtx.createGain() : null;
+      if (masterMusic && audioCtx) {
+        masterMusic.gain.setValueAtTime(0.95, audioCtx.currentTime);
+        masterMusic.gain.setValueAtTime(0.95, audioCtx.currentTime + (SONG_DURATION_MS / 1000) - 2.6);
+        masterMusic.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (SONG_DURATION_MS / 1000));
+        masterMusic.connect(audioCtx.destination);
+      }
+
+      const C3 = 130.81, F3 = 174.61, G3 = 196.00;
+      const C4 = 261.63, E4 = 329.63, F4 = 349.23, G4 = 392.00;
+      const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99;
+
+      const score = [
+        [E5, [C4, E4, G4], C3, 0.27, true],
+        [E5, [], 0, 0.27, false],
+        [E5, [C4, E4, G4], C3, 0.54, true],
+        [E5, [C4, E4, G4], C3, 0.27, true],
+        [E5, [], 0, 0.27, false],
+        [E5, [C4, E4, G4], C3, 0.54, true],
+        [E5, [C4, E4, G4], C3, 0.27, true],
+        [G5, [], 0, 0.27, false],
+        [C5, [C4, E4, G4], C3, 0.38, true],
+        [D5, [], 0, 0.16, false],
+        [E5, [C4, E4, G4], C3, 0.95, true],
+        [F5, [F4, C5], F3, 0.27, true],
+        [F5, [], 0, 0.27, false],
+        [F5, [F4, C5], F3, 0.38, true],
+        [F5, [], 0, 0.16, false],
+        [F5, [C4, E4, G4], C3, 0.27, true],
+        [E5, [], 0, 0.27, false],
+        [E5, [C4, E4, G4], C3, 0.27, true],
+        [E5, [], 0, 0.27, false],
+        [E5, [G4, D5], G3, 0.27, true],
+        [D5, [], 0, 0.27, false],
+        [D5, [G4, D5], G3, 0.27, true],
+        [E5, [], 0, 0.27, false],
+        [D5, [G4, C5], G3, 0.54, true],
+        [G5, [G4, C5], G3, 0.54, true]
+      ];
+
+      let noteIdx = 0;
+      function playNextBeat() {
+        if (songStopped || Date.now() - songStartTimeMs >= SONG_DURATION_MS) {
+          stopMelodyAndFireworkAudio();
+          songStopped = true;
+          songCountdownNote.textContent = "Bayram musiqisi və intensiv fişəng səsləri tamamlandı. Xoş 2027-ci il!";
+          return;
+        }
+        const [mel, chord, bass, dur, bell] = score[noteIdx];
+        if (soundEnabled && audioCtx && masterMusic) {
+          const now = audioCtx.currentTime;
+          playPianoBellNote(mel, now, dur * 1.12, 0.14, masterMusic);
+          chord.forEach(cf => playPianoBellNote(cf, now, dur * 1.5, 0.045, masterMusic));
+          if (bass > 0) {
+            const bOsc = audioCtx.createOscillator();
+            const bGain = audioCtx.createGain();
+            bOsc.type = "sine";
+            bOsc.frequency.setValueAtTime(bass, now);
+            bGain.gain.setValueAtTime(0.0001, now);
+            bGain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+            bGain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 1.6);
+            bOsc.connect(bGain);
+            bGain.connect(masterMusic);
+            bOsc.start(now);
+            bOsc.stop(now + dur * 1.65);
+          }
+          if (bell) playSleighBell(now, masterMusic);
+        }
+        noteIdx = (noteIdx + 1) % score.length;
+        melodyInterval = setTimeout(playNextBeat, Math.max(150, dur * 1000));
+      }
+
+      playNextBeat();
+      songStopTimeout = setTimeout(() => {
+        stopMelodyAndFireworkAudio();
+        songStopped = true;
+        if (celebrated2027) {
+          songCountdownNote.textContent = "Bayram musiqisi və intensiv fişəng səsləri tamamlandı. Xoş 2027-ci il!";
+        }
+      }, SONG_DURATION_MS + 200);
+    }
+
+    function stopMelodyAndFireworkAudio() {
+      clearTimeout(melodyInterval);
+      clearTimeout(songStopTimeout);
+      clearInterval(fireworkAudioInterval);
+      melodyInterval = null;
+      songStopTimeout = null;
+      fireworkAudioInterval = null;
+      fireworksAudioActive = false;
+    }
+
+    // 3. PHONE FLASH / TORCH (ONLY REAL REAR CAMERA LED) & CLOUD SYNC
+    async function requestCameraTorch() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          hasCameraTorch = false;
+          flashArmed = false;
+          enableFlashLabel.textContent = "Arxa Flaş Dəstəklənmir";
+          flashSupportNote.textContent = "Bu brauzer arxa kamera flaşına (LED) icazə vermir. Android Chrome ilə açın.";
+          showToast("Dəstəklənmir", "Arxa əsas flaş üçün Android Chrome istifadə edin.");
+          return false;
+        }
+        if (torchTrack && torchTrack.readyState === "live") {
+          hasCameraTorch = true;
+          flashArmed = true;
+          enableFlashLabel.textContent = "Arxa Flaş Aktivdir ✅";
+          return true;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: "environment" } }
+        }).catch(() => navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } }
+        }));
+        const track = stream.getVideoTracks()[0];
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.torch) {
+          torchTrack = track;
+          hasCameraTorch = true;
+          flashArmed = true;
+          enableFlashLabel.textContent = "Arxa Flaş Aktivdir ✅";
+          flashSupportNote.textContent = "Əla! Son 30 saniyədə telefonun arxa əsas flaşı (LED) yanıb-sönəcək.";
+          showToast("Arxa flaş hazırdır", "Son 30 saniyədə real LED flaş ritmik yanacaq.");
+          return true;
+        } else {
+          track.stop();
+          hasCameraTorch = false;
+          flashArmed = false;
+          enableFlashLabel.textContent = "Bu cihazda arxa flaş API yoxdur";
+          flashSupportNote.textContent = "iPhone/Safari və bəzi cihazlar veb-saytdan arxa LED flaşı idarə etməyə icazə vermir. Android Chrome istifadə edin.";
+          showToast("Arxa flaş əlçatmazdır", "Bu brauzer arxa LED flaşı idarə etməyi dəstəkləmir.");
+          return false;
+        }
+      } catch (err) {
+        hasCameraTorch = false;
+        flashArmed = false;
+        enableFlashLabel.textContent = "Kamera icazəsi verilmədi";
+        flashSupportNote.textContent = "Arxa flaşı yandırmaq üçün brauzerdə kamera icazəsi verməlisiniz.";
+        showToast("İcazə lazımdır", "Arxa flaş üçün kamera icazəsini təsdiqləyin.");
+        return false;
+      }
+    }
+
+    async function setFlashLight(on) {
+      // Ekran flaşı tamamilə ləğv edilib — yalnız arxa əsas kamera LED flaşı
+      screenFlashOverlay.style.opacity = "0";
+      if (hasCameraTorch && torchTrack && torchTrack.readyState === "live") {
+        try {
+          await torchTrack.applyConstraints({ advanced: [{ torch: Boolean(on) }] });
+        } catch (e) {
+          console.warn("Torch toggle error:", e);
+        }
+      }
+    }
+
+    function startFlashStrobe(durationMs = 30000) {
+      if (flashStrobeActive) return;
+      if (!hasCameraTorch || !torchTrack) {
+        showToast("Arxa flaş aktiv deyil", "Əvvəlcə 'Telefon Flaşı / Qoşul' bölməsində arxa flaşa icazə verin.");
+        return;
+      }
+      flashStrobeActive = true;
+      let isOn = false;
+      flashStrobeTimer = setInterval(() => {
+        isOn = !isOn;
+        setFlashLight(isOn);
+      }, 260);
+      clearTimeout(flashStopTimeout);
+      flashStopTimeout = setTimeout(() => {
+        stopFlashStrobe();
+      }, durationMs);
+    }
+
+    function stopFlashStrobe() {
+      clearInterval(flashStrobeTimer);
+      clearTimeout(flashStopTimeout);
+      flashStrobeTimer = null;
+      flashStrobeActive = false;
+      setFlashLight(false);
+    }
+
+    function updateRoomShareUI(code) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", code);
+      const shareUrl = url.toString();
+      shareLinkPreview.textContent = shareUrl;
+      roomQrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(shareUrl)}`;
+      roomQrImg.onerror = () => {
+        roomQrImg.src = `https://placehold.co/160x160/ffffff/0f172a?text=${encodeURIComponent(code)}`;
+      };
+    }
+
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === "undefined") {
+          roomStatusText.textContent = "Status: Lokal rejim (hazır)";
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUserId = auth.currentUser?.uid || null;
+        if (currentUserId) joinSyncRoom(currentRoomCode);
+      } catch (e) {
+        roomStatusText.textContent = "Status: Lokal rejim";
+      }
+    }
+
+    async function joinSyncRoom(code) {
+      const clean = (code || "BAKI2027").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "BAKI2027";
+      currentRoomCode = clean;
+      roomCodeInput.value = clean;
+      updateRoomShareUI(clean);
+      roomStatusText.textContent = `Otaq: ${clean}`;
+      if (!db || !currentUserId) return;
+
+      try {
+        if (unsubRoom) unsubRoom();
+        if (unsubDevices) unsubDevices();
+
+        const deviceRef = doc(db, "artifacts", appId, "public", "data", `room_${clean}_devices`, currentUserId);
+        await setDoc(deviceRef, { joinedAt: Date.now(), hasTorch: hasCameraTorch });
+
+        const devicesCol = collection(db, "artifacts", appId, "public", "data", `room_${clean}_devices`);
+        unsubDevices = onSnapshot(devicesCol, (snap) => {
+          connectedDevicesCount.textContent = `Qoşulan: ${Math.max(1, snap.size)} cihaz`;
+        }, () => {});
+
+        const roomRef = doc(db, "artifacts", appId, "public", "data", "flash_rooms", clean);
+        unsubRoom = onSnapshot(roomRef, (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data();
+          if (data && data.triggerAt && Date.now() - data.triggerAt < 10000 && !flashStrobeActive) {
+            startFlashStrobe(data.durationMs || 30000);
+            showToast("Sinxron Flaş Başladı!", `${clean} otağındakı bütün telefonlarda flaş yanır.`);
+          }
+        }, () => {});
+      } catch (e) {
+        roomStatusText.textContent = `Otaq: ${clean} (lokal)`;
+      }
+    }
+
+    async function broadcastFlashCommand(durationMs = 30000) {
+      startFlashStrobe(durationMs);
+      if (!db || !currentUserId) return;
+      try {
+        const roomRef = doc(db, "artifacts", appId, "public", "data", "flash_rooms", currentRoomCode);
+        await setDoc(roomRef, { triggerAt: Date.now(), durationMs, by: currentUserId });
+      } catch (e) {}
+    }
+
+    phoneSyncBtn.addEventListener("click", () => {
+      updateRoomShareUI(currentRoomCode);
+      phoneModal.classList.remove("hidden");
+    });
+    closePhoneModal.addEventListener("click", () => phoneModal.classList.add("hidden"));
+    phoneModal.addEventListener("click", (e) => { if (e.target === phoneModal) phoneModal.classList.add("hidden"); });
+    joinRoomBtn.addEventListener("click", () => {
+      joinSyncRoom(roomCodeInput.value);
+      showToast("Otağa qoşuldunuz", `Otaq kodu: ${currentRoomCode}`);
+    });
+    copyShareLinkBtn.addEventListener("click", () => {
+      const ta = document.createElement("textarea");
+      ta.value = shareLinkPreview.textContent;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Link kopyalandı", "Dostlarınıza göndərib eyni otağa qoşa bilərsiniz.");
+    });
+    enableFlashBtn.addEventListener("click", requestCameraTorch);
+    modalTestFlashBtn.addEventListener("click", () => {
+      flashArmed = true;
+      broadcastFlashCommand(5000);
+      showToast("Flaş testi (5 san)", "Qoşulan cihazlarda flaş yoxlanılır...");
+    });
+
+    // 4. PREVIEW / TEST BUTTONS
+    const btnRealTime = document.getElementById("btnRealTime");
+    const btnTestChime = document.getElementById("btnTestChime");
+    const btnSim1Min = document.getElementById("btnSim1Min");
+    const btnSim30Sec = document.getElementById("btnSim30Sec");
+    const btnSim5Sec = document.getElementById("btnSim5Sec");
+    const btnTestFlash30 = document.getElementById("btnTestFlash30");
+    const modeButtons = [btnRealTime, btnSim1Min, btnSim30Sec, btnSim5Sec];
+
+    function setActiveButton(btn) {
+      modeButtons.forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+    }
+
+    btnRealTime.addEventListener("click", () => {
+      isSimulation = false;
+      resetEventFlags();
+      setActiveButton(btnRealTime);
+      modeBadge.textContent = "Canlı Bakı Vaxtı (UTC+4)";
+      liveDot.className = "inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]";
+      showToast("Canlı rejim", "Bakı vaxtı ilə 2027 geri sayımı aktivdir.");
+    });
+
+    btnTestChime.addEventListener("click", () => {
+      if (!soundEnabled) setSoundEnabled(true);
+      playGentleChime();
+      showToast("İncə bildiriş səsi", "Saatlıq, 10 dəq və 5 dəq qaldıqda bu səs gələcək.");
+    });
+
+    btnSim1Min.addEventListener("click", () => {
+      if (!soundEnabled) setSoundEnabled(true);
+      isSimulation = true;
+      simTargetMs = Date.now() + 60200;
+      resetEventFlags();
+      setActiveButton(btnSim1Min);
+      modeBadge.textContent = "Ön İzləmə: Son 1 Dəqiqə";
+      liveDot.className = "inline-block w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]";
+      showToast("Ön izləmə başladı", "Son 1 dəqiqə geri sayım səsi işləyir.");
+    });
+
+    btnSim30Sec.addEventListener("click", () => {
+      if (!soundEnabled) setSoundEnabled(true);
+      isSimulation = true;
+      simTargetMs = Date.now() + 30200;
+      resetEventFlags();
+      setActiveButton(btnSim30Sec);
+      modeBadge.textContent = "Ön İzləmə: Son 30 Saniyə";
+      liveDot.className = "inline-block w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_10px_#fb923c]";
+      showToast("Son 30 saniyə", "Fişəng səsləri və telefon flaşı başladı!");
+    });
+
+    btnSim5Sec.addEventListener("click", () => {
+      if (!soundEnabled) setSoundEnabled(true);
+      isSimulation = true;
+      simTargetMs = Date.now() + 5200;
+      resetEventFlags();
+      setActiveButton(btnSim5Sec);
+      modeBadge.textContent = "Ön İzləmə: Son 5 Saniyə (Final)";
+      liveDot.className = "inline-block w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_10px_#fb7185]";
+      showToast("Final ön izləmə", "Son 3 saniyədə Yeni il mahnısı başlayacaq (20 san).");
+    });
+
+    btnTestFlash30.addEventListener("click", () => {
+      if (flashStrobeActive) {
+        stopFlashStrobe();
+        showToast("Flaş dayandırıldı", "Test dayandırıldı.");
+      } else {
+        broadcastFlashCommand(30000);
+        showToast("Flaş Testi (30 san)", "Qoşulan telefonlarda və bu ekranda flaş yanıb-sönür!");
+      }
+    });
+
+    // 5. BAKU NIGHT SKYLINE, FIREWORKS & CASPIAN REFLECTION CANVAS
+    const canvas = document.getElementById("sceneCanvas");
+    const ctx = canvas.getContext("2d");
+    let W = 0, H = 0;
+
+    function resizeCanvas() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    const stars = Array.from({ length: 110 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.62,
+      r: 0.6 + Math.random() * 1.5,
+      twinkle: Math.random() * Math.PI * 2
+    }));
+
+    const snow = Array.from({ length: 55 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.8 + Math.random() * 2.1,
+      s: 0.0007 + Math.random() * 0.0014,
+      d: (Math.random() - 0.5) * 0.0008
+    }));
+
+    const fireworks = [];
+    const particles = [];
+    const fwColors = ["#fbbf24", "#fb7185", "#38bdf8", "#34d399", "#c084fc", "#f97316", "#fde047"];
+
+    function spawnFirework(xNorm = 0.15 + Math.random() * 0.7) {
+      fireworks.push({
+        x: W * xNorm,
+        y: H * 0.72,
+        vx: (Math.random() - 0.5) * 1.8,
+        vy: -(8 + Math.random() * 4.5),
+        targetY: H * (0.12 + Math.random() * 0.28),
+        color: fwColors[Math.floor(Math.random() * fwColors.length)]
+      });
+    }
+
+    function explodeFirework(x, y, color) {
+      const count = 42 + Math.floor(Math.random() * 28);
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.18;
+        const spd = 1.6 + Math.random() * 4.2;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          alpha: 1,
+          decay: 0.012 + Math.random() * 0.012,
+          color,
+          size: 1.5 + Math.random() * 2
+        });
+      }
+    }
+
+    function drawBakuSkyline(horizonY, t) {
+      // Water gradient (Caspian Sea)
+      const seaGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+      seaGrad.addColorStop(0, "#0b1930");
+      seaGrad.addColorStop(1, "#020617");
+      ctx.fillStyle = seaGrad;
+      ctx.fillRect(0, horizonY, W, H - horizonY);
+
+      // Flame Towers silhouettes
+      const towerBaseX = W * 0.5;
+      const scale = Math.min(1.15, Math.max(0.62, W / 1000));
+      const drawFlameTower = (dx, h, w, phase) => {
+        const x = towerBaseX + dx * scale;
+        const topY = horizonY - h * scale;
+        ctx.beginPath();
+        ctx.moveTo(x - w * scale * 0.55, horizonY);
+        ctx.quadraticCurveTo(x - w * scale * 0.9, horizonY - h * scale * 0.55, x + w * scale * 0.12, topY);
+        ctx.quadraticCurveTo(x + w * scale * 0.85, horizonY - h * scale * 0.45, x + w * scale * 0.55, horizonY);
+        ctx.closePath();
+
+        const glow = 0.55 + 0.35 * Math.sin(t * 0.002 + phase);
+        const fGrad = ctx.createLinearGradient(x, topY, x, horizonY);
+        fGrad.addColorStop(0, `rgba(251, 146, 60, ${0.42 * glow})`);
+        fGrad.addColorStop(0.5, `rgba(239, 68, 68, ${0.32 * glow})`);
+        fGrad.addColorStop(1, "rgba(15, 23, 42, 0.95)");
+        ctx.fillStyle = fGrad;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(251, 191, 36, ${0.48 * glow})`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      };
+
+      drawFlameTower(-72, 165, 38, 0);
+      drawFlameTower(0, 205, 44, 1.4);
+      drawFlameTower(76, 152, 36, 2.8);
+
+      // Maiden Tower silhouette (left)
+      const mtX = W * 0.22;
+      ctx.fillStyle = "#091224";
+      ctx.fillRect(mtX - 18 * scale, horizonY - 78 * scale, 36 * scale, 78 * scale);
+      ctx.fillRect(mtX - 21 * scale, horizonY - 84 * scale, 42 * scale, 8 * scale);
+
+      // City skyline blocks
+      ctx.fillStyle = "#070e1d";
+      for (let i = 0; i < 24; i++) {
+        const bx = (W / 24) * i;
+        const bw = W / 24 + 2;
+        const bh = (22 + ((i * 37) % 52)) * scale;
+        ctx.fillRect(bx, horizonY - bh, bw, bh);
+      }
+
+      // Shimmering Caspian reflections
+      for (let i = 0; i < 28; i++) {
+        const ry = horizonY + 8 + i * ((H - horizonY) / 30);
+        const rw = 30 + Math.sin(t * 0.002 + i) * 18;
+        const rx = towerBaseX + Math.sin(t * 0.0015 + i * 0.9) * 85 * scale;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(251, 191, 36, 0.09)" : "rgba(56, 189, 248, 0.07)";
+        ctx.fillRect(rx - rw / 2, ry, rw, 2);
+      }
+    }
+
+    function animate(t = 0) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.72);
+      skyGrad.addColorStop(0, "#020617");
+      skyGrad.addColorStop(0.55, "#0f172a");
+      skyGrad.addColorStop(1, "#1e1b4b");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Stars
+      for (const s of stars) {
+        const a = 0.35 + 0.65 * Math.abs(Math.sin(t * 0.0015 + s.twinkle));
+        ctx.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Spawn background fireworks (more frequent during celebration / last 30s)
+      const launchChance = fireworksAudioActive || celebrated2027 ? 0.085 : 0.022;
+      if (Math.random() < launchChance) spawnFirework();
+
+      // Update fireworks
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const f = fireworks[i];
+        f.x += f.vx;
+        f.y += f.vy;
+        f.vy += 0.14;
+        ctx.fillStyle = f.color;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        if (f.y <= f.targetY || f.vy >= 0) {
+          explodeFirework(f.x, f.y, f.color);
+          fireworks.splice(i, 1);
+        }
+      }
+
+      // Update firework particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      drawBakuSkyline(H * 0.72, t);
+
+      // Gentle falling snow
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      for (const fl of snow) {
+        fl.y += fl.s;
+        fl.x += fl.d;
+        if (fl.y > 1) { fl.y = -0.02; fl.x = Math.random(); }
+        if (fl.x > 1) fl.x = 0;
+        if (fl.x < 0) fl.x = 1;
+        ctx.beginPath();
+        ctx.arc(fl.x * W, fl.y * H, fl.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // 6. COUNTDOWN ENGINE
+    function pad(n) { return String(Math.max(0, Math.floor(n))).padStart(2, "0"); }
+
+    function updateCountdown() {
+      const target = isSimulation ? simTargetMs : REAL_TARGET_MS;
+      const diff = target - Date.now();
+
+      if (diff <= 0) {
+        hoursEl.textContent = "00";
+        minutesEl.textContent = "00";
+        secondsEl.textContent = "00";
+        msEl.textContent = "00";
+        if (!celebrated2027) {
+          celebrated2027 = true;
+          yearStage.classList.add("celebrate");
+          celebrationBanner.classList.remove("hidden");
+          headlineText.textContent = "Xoş Gəldin 2027!";
+          for (let i = 0; i < 6; i++) spawnFirework(0.15 + i * 0.14);
+          showToast("Yeni İlınız Mübarək! 🎉", "2027-ci il Bakıya uğur və sevinc gətirsin!");
+        }
+        if (songStarted && !songStopped) {
+          const left = Math.max(0, Math.ceil((SONG_DURATION_MS - (Date.now() - songStartTimeMs)) / 1000));
+          songCountdownNote.textContent = `Bayram musiqisi və fişənglər çalır (${left} san qaldı)...`;
+        }
+        return;
+      }
+
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      const salise = Math.floor((diff % 1000) / 10);
+
+      hoursEl.textContent = pad(h);
+      minutesEl.textContent = pad(m);
+      secondsEl.textContent = pad(s);
+      msEl.textContent = pad(salise);
+
+      // Hourly gentle chime
+      if (!isSimulation && m === 0 && s === 0 && lastHourAlerted !== h) {
+        lastHourAlerted = h;
+        playGentleChime();
+        showToast("Saatlıq bildiriş", `Yeni ilə ${h} saat qaldı!`);
+      }
+
+      // 10-minute gentle chime
+      if (!alerted10m && diff <= 600000 && diff > 590000) {
+        alerted10m = true;
+        playGentleChime();
+        showToast("Son 10 dəqiqə!", "Yeni ilin gəlişinə 10 dəqiqə qaldı.");
+      }
+
+      // 5-minute gentle chime
+      if (!alerted5m && diff <= 300000 && diff > 290000) {
+        alerted5m = true;
+        playGentleChime();
+        showToast("Son 5 dəqiqə!", "Hazırlaşın, Yeni il yaxınlaşır!");
+      }
+
+      // Last 60 seconds countdown ticks
+      if (diff <= 60000) {
+        countdownCard.classList.add("urgent-mode");
+        const totalSec = Math.ceil(diff / 1000);
+        if (lastTickSecond !== totalSec) {
+          lastTickSecond = totalSec;
+          playCountdownTick(totalSec);
+        }
+      }
+
+      // Last 30 seconds fireworks audio + phone flash strobe
+      if (diff <= 30000 && !fireworksAudioActive) {
+        startFireworkAudio();
+        startFlashStrobe(30000);
+        showToast("Son 30 saniyə!", "Bakı səmasında fişənglər və telefon flaşları başladı! 🎆");
+      }
+
+      // Last 3 seconds New Year melody (runs 20 seconds total)
+      if (diff <= 3000 && !songStarted) {
+        startNewYearMelody();
+      }
+    }
+
+    window.addEventListener("load", () => {
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = params.get("room");
+      if (urlRoom) {
+        currentRoomCode = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "BAKI2027";
+        roomCodeInput.value = currentRoomCode;
+      }
+      updateRoomShareUI(currentRoomCode);
+      initCloudSync();
+      animate();
+      setInterval(updateCountdown, 33);
+    });
+  </script>
+</body>
+</html>
